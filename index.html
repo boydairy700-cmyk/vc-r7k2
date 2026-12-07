@@ -133,7 +133,7 @@ function status(on){$('dot').className=on?'on':'';}
 
 /* ---------- connection ---------- */
 function startPeer(id,cb){
-  peer=new Peer(id,{debug:0});
+  peer=id?new Peer(id,{debug:0}):new Peer({debug:0});
   peer.on('open',cb);
   peer.on('error',e=>{
     if(e.type==='unavailable-id'&&isHost){roomId=rnd(14);startPeer('wvc-'+roomId,()=>showRoom())}
