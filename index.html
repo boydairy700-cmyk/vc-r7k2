@@ -90,15 +90,16 @@ body.hidden #app{visibility:hidden}
   </div>
   <button class="pri" id="create" style="padding:14px"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>إنشاء غرفة جديدة</button>
   <div class="or">أو</div>
-  <input id="code" class="box" placeholder="الصق كود أو رابط الغرفة هنا">
+  <input id="code" class="box" placeholder="اكتب كود الغرفة، مثل 2345" inputmode="numeric" autocomplete="off" style="font-size:22px;text-align:center;letter-spacing:6px">
   <button id="join"><svg viewBox="0 0 24 24"><path d="M14 4h3a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-3"/><path d="M4 12h11M11 8l4 4-4 4"/></svg>دخول الغرفة</button>
  </div>
  <div id="room" style="display:none;flex:1;flex-direction:column;min-height:0">
   <div id="share" style="padding:10px 14px;background:#10202f;font-size:13px;display:none">
    <div style="display:flex;gap:6px;align-items:center;color:var(--txt)"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.5-3.2 2.8-5 5.5-5s5 1.8 5.5 5"/><path d="M16 5.5a3 3 0 0 1 0 6M17.5 14.2c1.7.6 2.7 2.2 3 4.8"/></svg>أرسل هذا الرابط للشخص الآخر فقط (يعمل لشخص واحد)</div>
-   <div class="box" id="link" style="margin:6px 0"></div>
+   <div id="codebig" style="font-size:40px;font-weight:700;letter-spacing:10px;text-align:center;direction:ltr;color:var(--txt);margin:8px 0 2px;-webkit-user-select:text;user-select:text"></div><div style="text-align:center;font-size:12px;margin-bottom:6px">كود الغرفة. أرسله للشخص الآخر</div><div class="box" id="link" style="margin:6px 0;font-size:11px"></div>
    <button id="copy"><svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="3"/><path d="M15.5 8.5V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v5.5a3 3 0 0 0 3 3h1.5"/></svg>نسخ الرابط</button>
   </div>
+  <div id="req" style="display:none;align-items:center;gap:8px;padding:10px 14px;background:rgba(109,124,255,.18);border-bottom:1px solid var(--line);font-size:14px"><span style="flex:1">شخص يريد الدخول إلى الغرفة</span><button class="pri" id="yes" style="padding:8px 14px">قبول</button><button class="danger" id="no">رفض</button></div>
   <div id="msgs"></div>
   <div id="opts">
    <label><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
@@ -123,6 +124,7 @@ body.hidden #app{visibility:hidden}
 'use strict';
 const $=id=>document.getElementById(id);
 const ABC='abcdefghjkmnpqrstuvwxyz23456789';
+const num=()=>String(1000+Math.floor(Math.random()*9000));
 const rnd=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,x=>ABC[x%ABC.length]).join('')};
 let peer=null,conn=null,roomId='',isHost=false,locked=false,wmLabel='';
 const incoming={}; // image reassembly
@@ -170,10 +172,10 @@ function status(on){$('dot').className=on?'on':'';}
 
 /* ---------- connection ---------- */
 function startPeer(id,cb){
-  peer=id?new Peer(id,{debug:0}):new Peer({debug:0});
+  const o={debug:0,config:{iceCandidatePoolSize:2,iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]}};peer=id?new Peer(id,o):new Peer(o);
   peer.on('open',cb);
   peer.on('error',e=>{
-    if(e.type==='unavailable-id'&&isHost){roomId=rnd(14);startPeer('wvc-'+roomId,()=>showRoom())}
+    if(e.type==='unavailable-id'&&isHost){roomId=num();startPeer('wvc-'+roomId,()=>{showRoom();hostListen()})}
     else if(e.type==='peer-unavailable')sys('الغرفة غير موجودة أو صاحبها غير متصل.');
     else sys('خطأ في الاتصال: '+e.type);
   });
@@ -184,29 +186,36 @@ function showRoom(){
   wmLabel='room '+roomId.slice(0,4);setWM();
   if(isHost){
     $('share').style.display='block';
-    $('link').textContent=location.origin+location.pathname+'#'+roomId;
+    $('link').textContent=location.origin+location.pathname+'#'+roomId;$('codebig').textContent=roomId;
     $('title').textContent='بانتظار الشخص الآخر...';
   }
 }
+let approved=false,pending=null,lastRx=0;
+setInterval(()=>{if(conn&&conn.open){try{conn.send({t:'p'})}catch(_){}
+  const bad=Date.now()-lastRx>20000&&lastRx>0;$('dot').style.opacity=bad?.4:1;if(bad&&approved||bad&&isHost)$('title').textContent='الاتصال ضعيف...'}},5000);
+function live(){status(true);$('title').textContent='متصل (مباشر)';$('share').style.display='none';$('req').style.display='none';sys('تم الاتصال. لا شيء محفوظ على أي خادم.')}
 function bind(c){
   conn=c;
-  c.on('open',()=>{status(true);$('title').textContent='متصل (مشفّر مباشر)';$('share').style.display='none';sys('تم الاتصال. لا شيء محفوظ على أي خادم.')});
   c.on('data',onData);
-  c.on('close',()=>{status(false);$('title').textContent='انقطع الاتصال';sys('الطرف الآخر غادر.')});
+  c.on('close',()=>{status(false);approved=false;$('title').textContent='انقطع الاتصال';sys('الطرف الآخر غادر.')});
+  if(!isHost){const o=()=>{$('title').textContent='بانتظار موافقة صاحب الغرفة...'};c.open?o():c.on('open',o)}
 }
-$('create').onclick=()=>{
-  isHost=true;roomId=rnd(14);
-  startPeer('wvc-'+roomId,()=>{
-    showRoom();
-    peer.off&&0;
-    peer.on('connection',c=>{
-      if(conn&&conn.open){c.on('open',()=>{c.send({t:'full'});setTimeout(()=>c.close(),300)});return}
-      bind(c);
-    });
+function hostListen(){
+  peer.on('connection',c=>{
+    if((conn&&conn.open&&approved)||pending){c.on('open',()=>{c.send({t:'full'});setTimeout(()=>c.close(),300)});return}
+    pending=c;
+    $('req').style.display='flex';
+    c.on('close',()=>{if(pending===c){pending=null;$('req').style.display='none'}});
   });
+}
+$('yes').onclick=()=>{const c=pending;pending=null;if(!c)return;approved=true;bind(c);const go=()=>{c.send({t:'ok'});live()};c.open?go():c.on('open',go)};
+$('no').onclick=()=>{const c=pending;pending=null;$('req').style.display='none';if(c){try{c.send({t:'no'})}catch(_){}setTimeout(()=>c.close(),300)}};
+$('create').onclick=()=>{
+  isHost=true;roomId=num();
+  startPeer('wvc-'+roomId,()=>{showRoom();hostListen()});
 };
 function joinRoom(id){
-  id=id.trim().split('#').pop();if(!id)return;
+  id=id.replace(/[\u0660-\u0669]/g,d=>d.charCodeAt(0)-0x660).trim().split('#').pop().replace(/[^a-z0-9]/gi,'').toLowerCase();if(!id)return;
   isHost=false;roomId=id;
   startPeer(null,()=>{
     showRoom();
@@ -225,7 +234,7 @@ $('leave').onclick=()=>{try{conn&&conn.close();peer&&peer.destroy()}catch(_){}lo
 if(location.hash.length>3){joinRoom(location.hash.slice(1));history.replaceState(null,'',location.pathname)}
 
 /* ---------- sending ---------- */
-function send(o){if(conn&&conn.open)conn.send(o);else sys('غير متصل بعد.')}
+function send(o){if(!conn||!conn.open)sys('غير متصل بعد.');else if(!isHost&&!approved&&o.t!=='opened')sys('انتظر موافقة صاحب الغرفة.');else conn.send(o)}
 function sendText(){
   const t=$('txt').value.trim();if(!t)return;
   const ttl=+$('ttl').value;
@@ -262,7 +271,11 @@ $('file').onchange=async()=>{
 
 /* ---------- receiving ---------- */
 function onData(m){
+  lastRx=Date.now();if(m.t==='p')return;
   if(m.t==='full'){sys('الغرفة ممتلئة.');return}
+  if(m.t==='ok'){approved=true;live();return}
+  if(m.t==='no'){sys('تم رفض الدخول.');return}
+  if(!isHost&&!approved)return;
   if(m.t==='txt'){addMsg('th',txtNode(m.v),m.ttl);return}
   if(m.t==='imgstart'){incoming[m.id]={n:m.n,p:[],once:m.once};return}
   if(m.t==='imgpart'){
