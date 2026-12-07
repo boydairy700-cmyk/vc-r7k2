@@ -7,79 +7,116 @@
 <meta name="referrer" content="no-referrer">
 <title>غرفة خاصة</title>
 <style>
+:root{--bg:#070b12;--panel:#0e1521;--panel2:#141d2c;--line:#1c2738;--txt:#eaf0f7;--mut:#8394aa;--a1:#22d3a6;--a2:#6d7cff;--me:linear-gradient(135deg,#4f5bff,#7a4dff);--rad:18px}
 *{box-sizing:border-box;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#0b0f14;color:#e8edf2;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
-body{display:flex;flex-direction:column;overflow:hidden}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+body{display:flex;flex-direction:column;overflow:hidden;background:radial-gradient(900px 500px at 85% -10%,#1a2350 0,transparent 60%),radial-gradient(700px 500px at -10% 110%,#0b3b3a 0,transparent 55%),var(--bg)}
 input,textarea{-webkit-user-select:text;user-select:text}
-#app{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
-header{padding:10px 14px;background:#121923;display:flex;align-items:center;gap:10px;border-bottom:1px solid #1f2a38}
-header b{flex:1}
-#dot{width:10px;height:10px;border-radius:50%;background:#e5534b}
-#dot.on{background:#3fb950}
-button{font:inherit;color:inherit;background:#1d2937;border:0;border-radius:10px;padding:9px 14px;cursor:pointer}
-button.pri{background:#2f81f7;color:#fff}
-button.danger{background:#5b1f1f}
-#intro{padding:24px;display:flex;flex-direction:column;gap:14px;align-items:stretch;max-width:520px;margin:0 auto;width:100%}
-#intro p{color:#9fb0c3;line-height:1.7;margin:0}
-.box{background:#121923;border:1px solid #1f2a38;border-radius:12px;padding:12px;word-break:break-all;direction:ltr;text-align:left;-webkit-user-select:text;user-select:text;font-size:14px}
-#msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
-.m{max-width:80%;padding:8px 12px;border-radius:14px;line-height:1.5;word-break:break-word;position:relative;white-space:pre-wrap}
-.me{align-self:flex-start;background:#1b4a8f}
-.th{align-self:flex-end;background:#1d2937}
-.sys{align-self:center;color:#7d8da1;font-size:12px}
-.m canvas{max-width:100%;border-radius:8px;display:block;pointer-events:none}
-.ph{display:flex;align-items:center;gap:8px;min-width:150px;min-height:60px;cursor:pointer;touch-action:none}
-.m small{display:block;opacity:.55;font-size:11px;margin-top:3px}
-#bar{display:flex;gap:6px;padding:8px;background:#121923;border-top:1px solid #1f2a38;align-items:flex-end}
-#bar textarea{flex:1;background:#0b0f14;color:#e8edf2;border:1px solid #1f2a38;border-radius:12px;padding:10px;font:inherit;resize:none;max-height:100px;height:42px;outline:0}
-#opts{display:flex;gap:6px;padding:6px 8px;background:#0f151d;font-size:13px;align-items:center;flex-wrap:wrap}
-#opts select,#opts label{background:#1d2937;color:inherit;border:0;border-radius:8px;padding:5px 8px;font:inherit}
-#wm{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden;opacity:.11}
-#wm div{position:absolute;inset:-50%;transform:rotate(-28deg);display:flex;flex-wrap:wrap;align-content:flex-start;gap:36px 46px;font-size:15px;color:#fff;direction:ltr}
-#shield{position:fixed;inset:0;background:#0b0f14;z-index:100;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;padding:20px}
+svg{width:1.25em;height:1.25em;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#app{flex:1;display:flex;flex-direction:column;min-height:0;position:relative;max-width:640px;width:100%;margin:0 auto}
+header{padding:12px 14px;background:rgba(14,21,33,.85);backdrop-filter:blur(10px);display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.logo{width:36px;height:36px;border-radius:12px;background:linear-gradient(135deg,var(--a1),var(--a2));display:grid;place-items:center;color:#06101a}
+.logo svg{width:20px;height:20px;stroke-width:2.3}
+header b{flex:1;font-size:15px}
+header small{display:block;color:var(--mut);font-weight:400;font-size:11px;margin-top:2px}
+#dot{width:9px;height:9px;border-radius:50%;background:#e5534b;box-shadow:0 0 0 4px rgba(229,83,75,.15)}
+#dot.on{background:var(--a1);box-shadow:0 0 0 4px rgba(34,211,166,.18)}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .1s,filter .15s}
+button:active{transform:scale(.96)}
+button.pri{background:linear-gradient(135deg,var(--a2),#8a5cff);border:0;color:#fff;font-weight:600;box-shadow:0 6px 20px rgba(109,124,255,.35)}
+button.danger{background:rgba(229,83,75,.14);border-color:rgba(229,83,75,.35);color:#ff8a82;padding:8px 12px;font-size:13px}
+#intro{padding:28px 22px;display:flex;flex-direction:column;gap:14px;align-items:stretch;margin:auto;width:100%}
+.hero{text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;margin-bottom:6px}
+.hero .big{width:84px;height:84px;border-radius:28px;background:linear-gradient(135deg,var(--a1),var(--a2));display:grid;place-items:center;color:#06101a;box-shadow:0 16px 40px rgba(34,211,166,.25)}
+.hero .big svg{width:42px;height:42px;stroke-width:2}
+.hero h2{margin:0;font-size:24px}
+#intro p{color:var(--mut);line-height:1.7;margin:0;text-align:center;font-size:14px}
+.feats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 8px}
+.feats div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--mut)}
+.feats svg{color:var(--a1);width:22px;height:22px}
+.feats b{color:var(--txt);font-size:13px}
+.or{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:12px}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;word-break:break-all;direction:ltr;text-align:left;-webkit-user-select:text;user-select:text;font-size:13px}
+input.box{outline:0;color:inherit}input.box:focus{border-color:var(--a2)}
+#msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:7px}
+.m{max-width:80%;padding:9px 13px;line-height:1.55;word-break:break-word;position:relative;white-space:pre-wrap;font-size:15px;animation:pop .18s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.97)}}
+.me{align-self:flex-start;background:var(--me);border-radius:var(--rad) var(--rad) var(--rad) 5px;box-shadow:0 4px 14px rgba(79,91,255,.25)}
+.th{align-self:flex-end;background:var(--panel2);border:1px solid var(--line);border-radius:var(--rad) var(--rad) 5px var(--rad)}
+.sys{align-self:center;color:var(--mut);font-size:12px;background:rgba(255,255,255,.04);border-radius:20px;padding:5px 12px;display:flex;gap:6px;align-items:center;max-width:94%}
+.sys svg{width:14px;height:14px;color:var(--a1)}
+.m canvas{max-width:100%;border-radius:12px;display:block;pointer-events:none}
+.ph{display:flex;align-items:center;gap:12px;min-width:180px;cursor:pointer;touch-action:none;padding:2px}
+.ph .ic{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,rgba(34,211,166,.2),rgba(109,124,255,.25));display:grid;place-items:center;color:var(--a1)}
+.ph .ic svg{width:24px;height:24px}
+.ph .tx{display:flex;flex-direction:column;gap:2px;font-size:13.5px}.ph .tx small{color:var(--mut);font-size:11.5px}
+.gone{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:13px}.gone svg{color:#ff9b5e}
+.m small.st{display:flex;gap:5px;align-items:center;opacity:.75;font-size:11px;margin-top:5px}
+.m small.st svg{width:12px;height:12px}
+#share{padding:12px 14px;background:linear-gradient(135deg,rgba(34,211,166,.1),rgba(109,124,255,.12));border-bottom:1px solid var(--line);font-size:13px;color:var(--mut)}
+#opts{display:flex;gap:8px;padding:8px 10px 2px;font-size:12.5px;align-items:center;flex-wrap:wrap}
+#opts label{background:var(--panel);border:1px solid var(--line);color:var(--mut);border-radius:20px;padding:6px 11px;display:inline-flex;align-items:center;gap:6px}
+#opts select{background:transparent;color:var(--txt);border:0;font:inherit;outline:0}
+#opts svg{width:15px;height:15px;color:var(--a1)}
+#opts input[type=checkbox]{accent-color:#6d7cff;width:15px;height:15px}
+#bar{display:flex;gap:8px;padding:10px;align-items:flex-end}
+#bar textarea{flex:1;background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:22px;padding:11px 15px;font:inherit;resize:none;max-height:100px;height:44px;outline:0}
+#bar textarea:focus{border-color:var(--a2)}
+#bar button{width:44px;height:44px;padding:0;border-radius:50%}
+#wm{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden;opacity:.07}
+#wm div{position:absolute;inset:-50%;transform:rotate(-28deg);display:flex;flex-wrap:wrap;align-content:flex-start;gap:40px 50px;font-size:14px;color:#fff;direction:ltr}
+#shield{position:fixed;inset:0;background:var(--bg);z-index:100;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:20px;color:var(--mut)}
+#shield svg{width:54px;height:54px;color:var(--a1)}
 body.hidden #shield{display:flex}
 body.hidden #app{visibility:hidden}
-#viewer{position:fixed;inset:0;background:#000;z-index:80;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px}
+#viewer{position:fixed;inset:0;background:#000;z-index:80;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px}
 #viewer canvas{max-width:100vw;max-height:80vh;pointer-events:none}
 #viewer.on{display:flex}
+#viewer .hint{color:#9aa;font-size:13px;display:flex;gap:6px;align-items:center}
 @media print{html,body{display:none!important}}
 </style>
 </head>
 <body>
 <div id="app">
- <header><span id="dot"></span><b id="title">غرفة خاصة</b><button id="leave" class="danger" style="display:none">إنهاء</button></header>
+ <header><div class="logo"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.5" r="1.2"/></svg></div><b><span id="title">غرفة خاصة</span><small>مباشر بين جهازين، بدون حفظ</small></b><span id="dot"></span><button id="leave" class="danger" style="display:none"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>إنهاء</button></header>
  <div id="intro">
-  <h2 style="margin:0">غرفة محادثة خاصة لشخصين</h2>
-  <p>صور ونصوص مباشرة بين جهازين. لا حساب ولا تسجيل ولا حفظ على أي خادم. تختفي الرسائل عند إغلاق الصفحة.</p>
-  <button class="pri" id="create">إنشاء غرفة جديدة</button>
-  <p style="text-align:center">أو ادخل غرفة بالكود</p>
-  <input id="code" class="box" placeholder="الصق الكود هنا" style="color:inherit">
-  <button id="join">دخول</button>
+  <div class="hero"><div class="big"><svg viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.7-3.2 8-7.5 9.5-4.3-1.5-7.5-4.8-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></div><h2>غرفة محادثة خاصة</h2>
+  <p>صور ونصوص بين شخصين فقط. بدون حساب وبدون حفظ على أي خادم.</p></div>
+  <div class="feats">
+   <div><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><b>صورة لمرة واحدة</b>تختفي بعد المشاهدة</div>
+   <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><b>رسائل مؤقتة</b>تختفي تلقائيا</div>
+   <div><svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.7A9.7 9.7 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.6M6.5 7.2A16 16 0 0 0 2.5 12S6 18.5 12 18.5c1.4 0 2.7-.3 3.8-.8"/></svg><b>إخفاء فوري</b>عند مغادرة الصفحة</div>
+   <div><svg viewBox="0 0 24 24"><path d="M12 3.5c3.5 4 6 6.8 6 10a6 6 0 0 1-12 0c0-3.2 2.5-6 6-10z"/></svg><b>علامة مائية</b>على كل شاشة وصورة</div>
+  </div>
+  <button class="pri" id="create" style="padding:14px"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>إنشاء غرفة جديدة</button>
+  <div class="or">أو</div>
+  <input id="code" class="box" placeholder="الصق كود أو رابط الغرفة هنا">
+  <button id="join"><svg viewBox="0 0 24 24"><path d="M14 4h3a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-3"/><path d="M4 12h11M11 8l4 4-4 4"/></svg>دخول الغرفة</button>
  </div>
  <div id="room" style="display:none;flex:1;flex-direction:column;min-height:0">
   <div id="share" style="padding:10px 14px;background:#10202f;font-size:13px;display:none">
-   أرسل هذا الرابط للشخص الآخر فقط (يعمل لشخص واحد):
+   <div style="display:flex;gap:6px;align-items:center;color:var(--txt)"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.5-3.2 2.8-5 5.5-5s5 1.8 5.5 5"/><path d="M16 5.5a3 3 0 0 1 0 6M17.5 14.2c1.7.6 2.7 2.2 3 4.8"/></svg>أرسل هذا الرابط للشخص الآخر فقط (يعمل لشخص واحد)</div>
    <div class="box" id="link" style="margin:6px 0"></div>
-   <button id="copy">نسخ الرابط</button>
+   <button id="copy"><svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="3"/><path d="M15.5 8.5V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v5.5a3 3 0 0 0 3 3h1.5"/></svg>نسخ الرابط</button>
   </div>
   <div id="msgs"></div>
   <div id="opts">
-   <label>اختفاء النص
-    <select id="ttl"><option value="0">لا</option><option value="30">30 ثانية</option><option value="300">5 دقائق</option><option value="3600">ساعة</option></select>
+   <label><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+    <select id="ttl"><option value="0">النص دائم</option><option value="30">النص يختفي بعد 30 ثانية</option><option value="300">النص يختفي بعد 5 دقائق</option><option value="3600">النص يختفي بعد ساعة</option></select>
    </label>
-   <label><input type="checkbox" id="once" checked style="width:auto"> صورة تُشاهد مرة واحدة</label>
+   <label><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><input type="checkbox" id="once" checked> الصورة تُشاهد مرة واحدة</label>
   </div>
   <div id="bar">
-   <button id="pic" title="صورة">📷</button>
+   <button id="pic" title="صورة"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg></button>
    <input type="file" id="file" accept="image/*" style="display:none">
    <textarea id="txt" placeholder="اكتب رسالة" rows="1"></textarea>
-   <button class="pri" id="send">إرسال</button>
+   <button class="pri" id="send" title="إرسال"><svg style="transform:scaleX(-1)" viewBox="0 0 24 24"><path d="M21 3L10.5 13.5"/><path d="M21 3l-6.5 18-4-7.5L3 9.5z"/></svg></button>
   </div>
  </div>
 </div>
 <div id="wm"><div id="wmt"></div></div>
-<div id="viewer"><canvas id="vc"></canvas><div style="color:#aaa;font-size:13px">اترك الإصبع لإخفاء الصورة</div></div>
-<div id="shield"><div style="font-size:40px">🔒</div><div>المحتوى مخفي. ارجع إلى هذه الصفحة للمتابعة.</div></div>
+<div id="viewer"><canvas id="vc"></canvas><div class="hint"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>اترك الإصبع لإخفاء الصورة</div></div>
+<div id="shield"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.5" r="1.2"/></svg><div>المحتوى مخفي. ارجع إلى هذه الصفحة للمتابعة.</div></div>
 <script src="peerjs.min.js"></script>
 <script>
 (function(){
@@ -127,7 +164,7 @@ function addMsg(cls,node,ttl){
   if(ttl>0)setTimeout(()=>d.remove(),ttl*1000);
   return d;
 }
-const sys=t=>{const d=document.createElement('div');d.className='m sys';d.textContent=t;$('msgs').appendChild(d);$('msgs').scrollTop=1e9};
+const SHI='<svg viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.7-3.2 8-7.5 9.5-4.3-1.5-7.5-4.8-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg>';const sys=t=>{const d=document.createElement('div');d.className='m sys';d.innerHTML=SHI+'<span></span>';d.lastChild.textContent=t;$('msgs').appendChild(d);$('msgs').scrollTop=1e9};
 const txtNode=t=>{const s=document.createElement('span');s.textContent=t;return s};
 function status(on){$('dot').className=on?'on':'';}
 
@@ -180,8 +217,8 @@ function joinRoom(id){
 $('join').onclick=()=>joinRoom($('code').value);
 $('copy').onclick=()=>{
   const t=$('link').textContent;
-  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>$('copy').textContent='تم النسخ',()=>{
-    const r=document.createRange();r.selectNodeContents($('link'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('copy').textContent='حدد الرابط وانسخه يدويا';
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>$('copy').lastChild.textContent='تم النسخ',()=>{
+    const r=document.createRange();r.selectNodeContents($('link'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('copy').lastChild.textContent='حدد الرابط وانسخه يدويا';
   });
 };
 $('leave').onclick=()=>{try{conn&&conn.close();peer&&peer.destroy()}catch(_){}location.hash='';location.reload()};
@@ -219,7 +256,7 @@ $('file').onchange=async()=>{
   const thumb=document.createElement('canvas');thumb.width=140;thumb.height=Math.round(140*c.height/c.width);
   thumb.getContext('2d').drawImage(c,0,0,thumb.width,thumb.height);
   mine.appendChild(thumb);
-  const sm=document.createElement('small');sm.id='st-'+id;sm.textContent=once?'مرة واحدة · لم تُفتح بعد':'صورة';mine.appendChild(sm);
+  const sm=document.createElement('small');sm.id='st-'+id;sm.className='st';sm.innerHTML='<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span></span>';sm.lastChild.textContent=once?'مرة واحدة · لم تُفتح بعد':'صورة مرسلة';mine.appendChild(sm);
   addMsg('me',mine,0);
 };
 
@@ -235,11 +272,11 @@ function onData(m){
     }
     return;
   }
-  if(m.t==='opened'){const e=$('st-'+m.id);if(e)e.textContent='تم فتحها وحُذفت';return}
+  if(m.t==='opened'){const e=$('st-'+m.id);if(e)e.lastChild.textContent='تم فتحها وحُذفت';return}
 }
 function renderPhoto(id,once){
   const w=document.createElement('div');w.className='ph';
-  w.innerHTML='<span style="font-size:28px">🖼️</span><span>'+(once?'صورة تُشاهد مرة واحدة. اضغط مطولاً لعرضها':'صورة. اضغط مطولاً لعرضها')+'</span>';
+  w.innerHTML='<div class="ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg></div><div class="tx"><span>'+(once?'صورة لمرة واحدة':'صورة')+'</span><small>اضغط مطولاً لعرضها</small></div>';
   const d=addMsg('th',w,0);
   let used=false;
   const open=e=>{
@@ -269,7 +306,7 @@ function closeViewer(){
   if(cur){
     if(cur.once){
       delete store[cur.id];
-      cur.d.firstChild.innerHTML='<span>🔥 تم حذف الصورة بعد المشاهدة</span>';
+      cur.d.firstChild.className='gone';cur.d.firstChild.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.2 1 2 2 2 0-3-1-5 1-8z"/></svg><span>تم حذف الصورة بعد المشاهدة</span>';
       cur.d.firstChild.style.cursor='default';
       send({t:'opened',id:cur.id});
     }
