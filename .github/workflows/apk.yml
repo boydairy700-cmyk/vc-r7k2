@@ -1,0 +1,139 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/apk.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build, sign, release
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          KS_PASS=$(printf %s "$KS_PASS" | tr -d '\n\r '); KS_B64=$(printf %s "$KS_B64" | tr -d '\n\r ')
+          mkdir -p app/res/mipmap-xxhdpi app/res/values app/src/app/privatechat && cd app
+          cat > AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.privatechat">
+            <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/>
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="غرفة خاصة" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/T">
+              <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" android:windowSoftInputMode="adjustResize">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+                <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/>
+                  <data android:scheme="https" android:host="boydairy700-cmyk.github.io" android:pathPrefix="/vc-r7k2"/></intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > res/values/styles.xml <<'EOF'
+          <resources><style name="T" parent="@android:style/Theme.DeviceDefault.NoActionBar"><item name="android:windowBackground">@android:color/black</item></style></resources>
+          EOF
+          cat > src/app/privatechat/MainActivity.java <<'EOF'
+          package app.privatechat;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.view.WindowManager;
+          import android.webkit.*;
+          public class MainActivity extends Activity {
+            static final String BASE = "https://boydairy700-cmyk.github.io/vc-r7k2/";
+            WebView w; ValueCallback<Uri[]> cb;
+            @Override protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
+              getWindow().setStatusBarColor(0xFF070B12);
+              getWindow().setNavigationBarColor(0xFF070B12);
+              w = new WebView(this);
+              w.setBackgroundColor(0xFF070B12);
+              w.setHapticFeedbackEnabled(false);
+              setContentView(w);
+              WebSettings s = w.getSettings();
+              s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
+              s.setAllowFileAccess(false); s.setAllowContentAccess(false);
+              s.setSaveFormData(false); s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+              w.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                  return !r.getUrl().toString().startsWith(BASE);
+                }
+              });
+              w.setWebChromeClient(new WebChromeClient() {
+                @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> c, FileChooserParams p) {
+                  if (cb != null) cb.onReceiveValue(null);
+                  cb = c;
+                  Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                  i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("image/*");
+                  try { startActivityForResult(i, 7); } catch (Exception e) { cb = null; return false; }
+                  return true;
+                }
+              });
+              load(getIntent());
+            }
+            void load(Intent i) {
+              String u = BASE;
+              if (i != null && i.getData() != null && i.getData().toString().startsWith(BASE)) u = i.getData().toString();
+              w.loadUrl(u);
+            }
+            @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); load(i); }
+            @Override protected void onActivityResult(int rq, int rs, Intent d) {
+              if (rq == 7 && cb != null) {
+                Uri[] r = null;
+                if (rs == RESULT_OK && d != null && d.getData() != null) r = new Uri[]{d.getData()};
+                cb.onReceiveValue(r); cb = null;
+              }
+            }
+            @Override public void onBackPressed() { moveTaskToBack(true); }
+            @Override protected void onDestroy() { try { w.clearCache(true); w.destroy(); } catch (Exception e) {} super.onDestroy(); }
+          }
+          EOF
+          python3 - <<'EOF'
+          import zlib,struct,math
+          N=192
+          rows=[]
+          for y in range(N):
+            r=bytearray([0])
+            for x in range(N):
+              t=(x+y)/(2*N)
+              R=int(34+(109-34)*t);G=int(211+(124-211)*t);B=int(166+(255-166)*t)
+              px=(R,G,B)
+              cx=N/2
+              # lock body
+              if 56<=x<=136 and 92<=y<=150 and ((x-56)>=0):
+                px=(255,255,255)
+              # shackle ring
+              d=math.hypot(x-cx,y-92)
+              if 22<=d<=32 and y<=92: px=(255,255,255)
+              # keyhole
+              if math.hypot(x-cx,y-118)<=7 or (abs(x-cx)<=3 and 118<=y<=134): px=(40,60,120)
+              r+=bytes(px)
+            rows.append(bytes(r))
+          raw=b''.join(rows)
+          def ch(t,d): c=struct.pack('>I',len(d))+t+d; return c+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+          open('res/mipmap-xxhdpi/ic_launcher.png','wb').write(b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',N,N,8,2,0,0,0))+ch(b'IDAT',zlib.compress(raw))+ch(b'IEND',b''))
+          EOF
+          SDK=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
+          BT=$(ls -d $SDK/build-tools/* | sort -V | tail -1)
+          AJ=$SDK/platforms/android-34/android.jar
+          [ -f "$AJ" ] || AJ=$(ls -d $SDK/platforms/android-*/android.jar | sort -V | tail -1)
+          echo "$BT $AJ"
+          $BT/aapt2 compile --dir res -o res.zip
+          $BT/aapt2 link -o base.apk -I $AJ --manifest AndroidManifest.xml --min-sdk-version 24 --target-sdk-version 34 --version-code 1 --version-name 1.0 res.zip
+          mkdir -p cls out
+          javac --release 8 -cp $AJ -d cls src/app/privatechat/MainActivity.java
+          $BT/d8 --lib $AJ --min-api 24 --output out $(find cls -name '*.class')
+          cp base.apk app-un.apk
+          (cd out && zip -q ../app-un.apk classes.dex)
+          $BT/zipalign -f -p 4 app-un.apk app-al.apk
+          echo "$KS_B64" | base64 -d > ks.jks
+          $BT/apksigner sign --ks ks.jks --ks-pass pass:$KS_PASS --key-pass pass:$KS_PASS --out PrivateChat.apk app-al.apk
+          $BT/apksigner verify --print-certs PrivateChat.apk | head -3
+          sha256sum PrivateChat.apk
+          gh release delete v1 --yes --cleanup-tag -R ${{ github.repository }} || true
+          gh release create v1 PrivateChat.apk -R ${{ github.repository }} --title "Private Chat (Android)" --notes "Android app. sha256: $(sha256sum PrivateChat.apk | cut -d' ' -f1)"
