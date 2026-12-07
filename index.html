@@ -118,7 +118,6 @@ body.hidden #app{visibility:hidden}
 <div id="wm"><div id="wmt"></div></div>
 <div id="viewer"><canvas id="vc"></canvas><div class="hint"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>اترك الإصبع لإخفاء الصورة</div></div>
 <div id="shield"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.5" r="1.2"/></svg><div>المحتوى مخفي. ارجع إلى هذه الصفحة للمتابعة.</div></div>
-<script src="peerjs.min.js"></script>
 <script>
 (function(){
 'use strict';
@@ -126,7 +125,7 @@ const $=id=>document.getElementById(id);
 const ABC='abcdefghjkmnpqrstuvwxyz23456789';
 const num=()=>String(1000+Math.floor(Math.random()*9000));
 const rnd=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,x=>ABC[x%ABC.length]).join('')};
-let peer=null,conn=null,roomId='',isHost=false,locked=false,wmLabel='';
+let roomId='',isHost=false,wmLabel='';
 const incoming={}; // image reassembly
 const store={};    // id -> dataURL held in memory only (until viewed)
 
@@ -170,17 +169,103 @@ const SHI='<svg viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.7-3.2 8-7.5 9.5
 const txtNode=t=>{const s=document.createElement('span');s.textContent=t;return s};
 function status(on){$('dot').className=on?'on':'';}
 
-/* ---------- connection ---------- */
-function startPeer(id,cb){
-  const o={debug:0,config:{iceCandidatePoolSize:2,iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]}};peer=id?new Peer(id,o):new Peer(o);
-  peer.on('open',cb);
-  peer.on('error',e=>{
-    if(e.type==='unavailable-id'&&isHost){roomId=num();startPeer('wvc-'+roomId,()=>{showRoom();hostListen()})}
-    else if(e.type==='peer-unavailable')sys('الغرفة غير موجودة أو صاحبها غير متصل.');
-    else sys('خطأ في الاتصال: '+e.type);
-  });
-  peer.on('disconnected',()=>{try{peer.reconnect()}catch(_){}});
+/* ---------- connection (end-to-end encrypted relay, nothing stored) ---------- */
+const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const myId=rnd(10);
+const te=new TextEncoder(),td=new TextDecoder();
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const remLen=n=>{const o=[];do{let b=n%128;n=Math.floor(n/128);if(n>0)b|=128;o.push(b)}while(n>0);return o};
+const mstr=s=>{const b=te.encode(s);return [b.length>>8,b.length&255,...b]};
+const cat=(a,b)=>{const c=new Uint8Array(a.length+b.length);c.set(a);c.set(b,a.length);return c};
+function Link(url,topic,onMsg){
+  let ws=null,buf=new Uint8Array(0),up=false,pt=null,dead=false;
+  const self={
+    up:()=>up,
+    close(){dead=true;try{ws&&ws.close()}catch(_){}clearInterval(pt)},
+    send(text){
+      if(!up)return false;
+      const t=te.encode(topic),p=te.encode(text),rl=remLen(2+t.length+p.length);
+      const out=new Uint8Array(1+rl.length+2+t.length+p.length);let o=0;
+      out[o++]=0x30;rl.forEach(x=>out[o++]=x);out[o++]=t.length>>8;out[o++]=t.length&255;out.set(t,o);o+=t.length;out.set(p,o);
+      try{ws.send(out)}catch(_){return false}return true;
+    }
+  };
+  function retry(){if(!dead)setTimeout(open,3000)}
+  function open(){
+    try{ws=new WebSocket(url,'mqtt')}catch(e){return retry()}
+    ws.binaryType='arraybuffer';
+    ws.onopen=()=>{const body=[0,4,77,81,84,84,4,2,0,45,...mstr('wv'+rnd(12))];ws.send(new Uint8Array([0x10,...remLen(body.length),...body]))};
+    ws.onmessage=e=>{buf=cat(buf,new Uint8Array(e.data));parse()};
+    ws.onclose=()=>{up=false;clearInterval(pt);retry()};
+    ws.onerror=()=>{};
+  }
+  function parse(){
+    for(;;){
+      if(buf.length<2)return;
+      let m=1,len=0,i=1,b;
+      do{if(i>=buf.length)return;b=buf[i++];len+=(b&127)*m;m*=128}while(b&128);
+      if(buf.length<i+len)return;
+      const h=buf[0],body=buf.slice(i,i+len);buf=buf.slice(i+len);
+      const type=h>>4;
+      if(type===2){
+        if(body[1]===0){
+          const f=mstr(topic);const pk=[0x82,...remLen(2+f.length+1),0,1,...f,0];
+          ws.send(new Uint8Array(pk));up=true;
+          clearInterval(pt);pt=setInterval(()=>{try{ws.send(new Uint8Array([0xC0,0]))}catch(_){}},20000);
+          onMsg(null,true);
+        }
+      }else if(type===3){
+        const qos=(h>>1)&3,tl=body[0]<<8|body[1],off=2+tl+(qos?2:0);
+        try{onMsg(td.decode(body.subarray(off)))}catch(_){}
+      }
+    }
+  }
+  open();
+  return self;
 }
+let links=[],topic='',aes=null,kp=null,myPub='',peerId=null,hostActive=false,pendingJoin=null,joinSent=false,hereSeen=false,seen=new Set(),approved=false,lastRx=0;
+async function sha(s){return new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(s)))}
+async function startRoom(code){
+  links.forEach(l=>l.close());
+  roomId=code;const h=await sha('wvc2:'+code);topic='wvc2/'+Array.from(h.slice(0,12),x=>x.toString(16).padStart(2,'0')).join('');
+  links=BROKERS.map(u=>Link(u,topic,rx));
+}
+const anyUp=()=>links.some(l=>l.up());
+function pub(o){o.from=myId;o.mid=rnd(10);const t=JSON.stringify(o);let ok=false;links.forEach(l=>{if(l.send(t))ok=true});return ok}
+const waitUp=async(ms)=>{const t0=Date.now();while(!anyUp()&&Date.now()-t0<ms)await new Promise(r=>setTimeout(r,100));return anyUp()};
+async function genKey(){kp=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);myPub=b64(new Uint8Array(await crypto.subtle.exportKey('raw',kp.publicKey)))}
+async function derive(theirPub){
+  const p=await crypto.subtle.importKey('raw',unb64(theirPub),{name:'ECDH',namedCurve:'P-256'},false,[]);
+  aes=await crypto.subtle.deriveKey({name:'ECDH',public:p},kp.privateKey,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  const pair=isHost?myPub+theirPub:theirPub+myPub;const d=await sha(pair);
+  return String((d[0]<<8|d[1])%10000).padStart(4,'0');
+}
+function live(sas){
+  approved=true;lastRx=Date.now();status(true);$('title').textContent='متصل ومشفّر';$('share').style.display='none';$('req').style.display='none';
+  sys('تم الاتصال. المحادثة مشفّرة ولا شيء محفوظ على أي خادم. رمز التحقق: '+sas+' (يجب أن يظهر نفسه عند الطرفين)');
+}
+async function rx(text,upEvt){
+  if(upEvt)return;
+  let m;try{m=JSON.parse(text)}catch(_){return}
+  if(!m||m.from===myId||(m.to&&m.to!==myId))return;
+  if(m.mid){if(seen.has(m.mid))return;seen.add(m.mid);if(seen.size>800){seen=new Set([...seen].slice(-400))}}
+  if(m.k==='probe'){if(hostActive)pub({k:'here',to:m.from});return}
+  if(m.k==='here'){hereSeen=true;if(isHost&&!hostActive)collide=true;else if(!isHost&&!joinSent)doJoin();return}
+  if(m.k==='join'&&hostActive){
+    if(approved||(pendingJoin&&pendingJoin.from!==m.from)){pub({k:'full',to:m.from});return}
+    if(pendingJoin)return;
+    pendingJoin={from:m.from,pub:m.pub};$('req').style.display='flex';return;
+  }
+  if(m.k==='full'&&!isHost){sys('الغرفة ممتلئة.');return}
+  if(m.k==='no'&&!isHost){sys('تم رفض الدخول.');$('title').textContent='تم رفض الدخول';return}
+  if(m.k==='ok'&&!isHost&&!approved){peerId=m.from;try{const sas=await derive(m.pub);live(sas)}catch(e){sys('فشل التشفير')}return}
+  if(m.k==='bye'&&m.from===peerId){status(false);approved=false;$('title').textContent='انقطع الاتصال';sys('الطرف الآخر غادر.');return}
+  if(m.k==='enc'&&aes&&m.from===peerId){
+    try{const o=JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(m.iv)},aes,unb64(m.ct))));lastRx=Date.now();onData(o)}catch(_){}
+  }
+}
+let collide=false;
 function showRoom(){
   $('intro').style.display='none';$('room').style.display='flex';$('leave').style.display='';
   wmLabel='room '+roomId.slice(0,4);setWM();
@@ -188,41 +273,38 @@ function showRoom(){
     $('share').style.display='block';
     $('link').textContent=location.origin+location.pathname+'#'+roomId;$('codebig').textContent=roomId;
     $('title').textContent='بانتظار الشخص الآخر...';
+  }else $('title').textContent='جاري الاتصال...';
+}
+$('create').onclick=async()=>{
+  isHost=true;
+  for(let tries=0;tries<8;tries++){
+    collide=false;await startRoom(num());
+    if(!await waitUp(8000)){break}
+    pub({k:'probe'});await new Promise(r=>setTimeout(r,1500));
+    if(!collide)break;
   }
-}
-let approved=false,pending=null,lastRx=0;
-setInterval(()=>{if(conn&&conn.open){try{conn.send({t:'p'})}catch(_){}
-  const bad=Date.now()-lastRx>20000&&lastRx>0;$('dot').style.opacity=bad?.4:1;if(bad&&approved||bad&&isHost)$('title').textContent='الاتصال ضعيف...'}},5000);
-function live(){status(true);$('title').textContent='متصل (مباشر)';$('share').style.display='none';$('req').style.display='none';sys('تم الاتصال. لا شيء محفوظ على أي خادم.')}
-function bind(c){
-  conn=c;
-  c.on('data',onData);
-  c.on('close',()=>{status(false);approved=false;$('title').textContent='انقطع الاتصال';sys('الطرف الآخر غادر.')});
-  if(!isHost){const o=()=>{$('title').textContent='بانتظار موافقة صاحب الغرفة...'};c.open?o():c.on('open',o)}
-}
-function hostListen(){
-  peer.on('connection',c=>{
-    if((conn&&conn.open&&approved)||pending){c.on('open',()=>{c.send({t:'full'});setTimeout(()=>c.close(),300)});return}
-    pending=c;
-    $('req').style.display='flex';
-    c.on('close',()=>{if(pending===c){pending=null;$('req').style.display='none'}});
-  });
-}
-$('yes').onclick=()=>{const c=pending;pending=null;if(!c)return;approved=true;bind(c);const go=()=>{c.send({t:'ok'});live()};c.open?go():c.on('open',go)};
-$('no').onclick=()=>{const c=pending;pending=null;$('req').style.display='none';if(c){try{c.send({t:'no'})}catch(_){}setTimeout(()=>c.close(),300)}};
-$('create').onclick=()=>{
-  isHost=true;roomId=num();
-  startPeer('wvc-'+roomId,()=>{showRoom();hostListen()});
+  hostActive=true;await genKey();showRoom();
+  if(!anyUp())sys('لا يوجد اتصال بالإنترنت أو الخدمة محجوبة.');
 };
-function joinRoom(id){
-  id=id.replace(/[\u0660-\u0669]/g,d=>d.charCodeAt(0)-0x660).trim().split('#').pop().replace(/[^a-z0-9]/gi,'').toLowerCase();if(!id)return;
-  isHost=false;roomId=id;
-  startPeer(null,()=>{
-    showRoom();
-    const c=peer.connect('wvc-'+id,{reliable:true,serialization:'json'});
-    bind(c);
-  });
+async function doJoin(){
+  if(joinSent)return;joinSent=true;await genKey();
+  pub({k:'join',pub:myPub});$('title').textContent='بانتظار موافقة صاحب الغرفة...';
 }
+async function joinRoom(id){
+  id=id.replace(/[\u0660-\u0669]/g,d=>d.charCodeAt(0)-0x660).trim().split('#').pop().replace(/[^a-z0-9]/gi,'').toLowerCase();if(!id)return;
+  isHost=false;await startRoom(id);showRoom();
+  if(!await waitUp(10000)){sys('تعذر الاتصال بالإنترنت.');return}
+  for(let i=0;i<8&&!hereSeen;i++){pub({k:'probe'});await new Promise(r=>setTimeout(r,1500))}
+  if(!hereSeen)sys('الغرفة غير موجودة أو صاحبها غير متصل.');
+}
+$('yes').onclick=async()=>{
+  const j=pendingJoin;if(!j)return;pendingJoin=null;
+  try{peerId=j.from;const sas=await derive(j.pub);pub({k:'ok',to:j.from,pub:myPub});live(sas)}catch(e){sys('فشل التشفير')}
+};
+$('no').onclick=()=>{const j=pendingJoin;pendingJoin=null;$('req').style.display='none';if(j)pub({k:'no',to:j.from})};
+setInterval(()=>{
+  if(approved){send({t:'p'});const bad=Date.now()-lastRx>30000;$('dot').style.opacity=bad?.4:1;if(bad)$('title').textContent='الاتصال ضعيف...';else $('title').textContent='متصل ومشفّر'}
+},8000);
 $('join').onclick=()=>joinRoom($('code').value);
 $('copy').onclick=()=>{
   const t=$('link').textContent;
@@ -230,18 +312,22 @@ $('copy').onclick=()=>{
     const r=document.createRange();r.selectNodeContents($('link'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('copy').lastChild.textContent='حدد الرابط وانسخه يدويا';
   });
 };
-$('leave').onclick=()=>{try{conn&&conn.close();peer&&peer.destroy()}catch(_){}location.hash='';location.reload()};
+$('leave').onclick=()=>{try{if(peerId)pub({k:'bye',to:peerId})}catch(_){}links.forEach(l=>l.close());location.hash='';setTimeout(()=>location.reload(),100)};
 if(location.hash.length>3){joinRoom(location.hash.slice(1));history.replaceState(null,'',location.pathname)}
 
 /* ---------- sending ---------- */
-function send(o){if(!conn||!conn.open)sys('غير متصل بعد.');else if(!isHost&&!approved&&o.t!=='opened')sys('انتظر موافقة صاحب الغرفة.');else conn.send(o)}
+async function send(o){
+  if(!aes||!peerId||!approved){sys(isHost?'لم ينضم أحد بعد.':'انتظر موافقة صاحب الغرفة.');return false}
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,te.encode(JSON.stringify(o))));
+  return pub({k:'enc',to:peerId,iv:b64(iv),ct:b64(ct)});
+}
 function sendText(){
   const t=$('txt').value.trim();if(!t)return;
   const ttl=+$('ttl').value;
   const id=rnd(8);
-  send({t:'txt',id,v:t,ttl});
-  const n=txtNode(t);addMsg('me',n,ttl);
   $('txt').value='';
+  send({t:'txt',id,v:t,ttl}).then(ok=>{if(ok)addMsg('me',txtNode(t),ttl)});
 }
 $('send').onclick=sendText;
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText()}});
@@ -255,11 +341,10 @@ $('file').onchange=async()=>{
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);
   const data=c.toDataURL('image/jpeg',0.8);
   const id=rnd(8),once=$('once').checked;
-  const CH=30000,n=Math.ceil(data.length/CH);
-  send({t:'imgstart',id,n,once});
+  const CH=24000,n=Math.ceil(data.length/CH);
+  if(!await send({t:'imgstart',id,n,once}))return;
   for(let i=0;i<n;i++){
-    while(conn.dataChannel&&conn.dataChannel.bufferedAmount>1e6)await new Promise(r=>setTimeout(r,50));
-    send({t:'imgpart',id,i,d:data.slice(i*CH,(i+1)*CH)});
+    await send({t:'imgpart',id,i,d:data.slice(i*CH,(i+1)*CH)});await new Promise(r=>setTimeout(r,25));
   }
   const mine=document.createElement('div');
   const thumb=document.createElement('canvas');thumb.width=140;thumb.height=Math.round(140*c.height/c.width);
@@ -328,7 +413,7 @@ function closeViewer(){
 }
 ['pointerup','pointercancel','pointerleave'].forEach(e=>{window.addEventListener(e,closeViewer)});
 window.addEventListener('touchend',closeViewer);
-window.addEventListener('beforeunload',()=>{try{peer&&peer.destroy()}catch(_){}});
+window.addEventListener('beforeunload',()=>{try{if(peerId)pub({k:'bye',to:peerId})}catch(_){}});
 })();
 </script>
 </body>
