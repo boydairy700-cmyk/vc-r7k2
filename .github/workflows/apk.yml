@@ -23,6 +23,8 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.privatechat">
             <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/>
             <uses-permission android:name="android.permission.INTERNET"/>
+            <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+            <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
             <application android:label="غرفة خاصة" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/T">
               <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" android:windowSoftInputMode="adjustResize">
                 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
@@ -45,7 +47,7 @@ jobs:
           import android.webkit.*;
           public class MainActivity extends Activity {
             static final String BASE = "https://boydairy700-cmyk.github.io/vc-r7k2/";
-            WebView w; ValueCallback<Uri[]> cb;
+            WebView w; ValueCallback<Uri[]> cb; PermissionRequest pending;
             @Override protected void onCreate(Bundle b) {
               super.onCreate(b);
               getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
@@ -65,11 +67,21 @@ jobs:
                 }
               });
               w.setWebChromeClient(new WebChromeClient() {
+                @Override public void onPermissionRequest(final PermissionRequest req) {
+                  runOnUiThread(new Runnable() { public void run() {
+                    boolean mic = false;
+                    for (String r : req.getResources()) if (r.equals(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) mic = true;
+                    if (mic && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                      pending = req; requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 9);
+                    } else if (mic) { req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); }
+                    else req.deny();
+                  }});
+                }
                 @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> c, FileChooserParams p) {
                   if (cb != null) cb.onReceiveValue(null);
                   cb = c;
                   Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-                  i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("image/*");
+                  i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*"); i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*","video/*"});
                   try { startActivityForResult(i, 7); } catch (Exception e) { cb = null; return false; }
                   return true;
                 }
@@ -87,6 +99,12 @@ jobs:
                 Uri[] r = null;
                 if (rs == RESULT_OK && d != null && d.getData() != null) r = new Uri[]{d.getData()};
                 cb.onReceiveValue(r); cb = null;
+              }
+            }
+            @Override public void onRequestPermissionsResult(int rq, String[] p, int[] g) {
+              if (rq == 9 && pending != null) {
+                if (g.length > 0 && g[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); else pending.deny();
+                pending = null;
               }
             }
             @Override public void onBackPressed() { moveTaskToBack(true); }
@@ -124,7 +142,7 @@ jobs:
           [ -f "$AJ" ] || AJ=$(ls -d $SDK/platforms/android-*/android.jar | sort -V | tail -1)
           echo "$BT $AJ"
           $BT/aapt2 compile --dir res -o res.zip
-          $BT/aapt2 link -o base.apk -I $AJ --manifest AndroidManifest.xml --min-sdk-version 24 --target-sdk-version 34 --version-code 1 --version-name 1.0 res.zip
+          $BT/aapt2 link -o base.apk -I $AJ --manifest AndroidManifest.xml --min-sdk-version 24 --target-sdk-version 34 --version-code 2 --version-name 1.1 res.zip
           mkdir -p cls out
           javac --release 8 -cp $AJ -d cls src/app/privatechat/MainActivity.java
           $BT/d8 --lib $AJ --min-api 24 --output out $(find cls -name '*.class')
