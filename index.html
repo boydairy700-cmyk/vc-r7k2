@@ -103,7 +103,7 @@ body.hidden #app{visibility:hidden}
   <div id="msgs"></div>
   <div id="opts">
    <label><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
-    <select id="ttl"><option value="0">النص دائم</option><option value="30">النص يختفي بعد 30 ثانية</option><option value="300">النص يختفي بعد 5 دقائق</option><option value="3600">النص يختفي بعد ساعة</option></select>
+    <select id="ttl"><option value="0">الرسائل لا تُحذف</option><option value="10">حذف الرسائل بعد 10 ثواني</option><option value="30">حذف الرسائل بعد 30 ثانية</option><option value="60">حذف الرسائل بعد دقيقة</option><option value="300">حذف الرسائل بعد 5 دقائق</option><option value="3600">حذف الرسائل بعد ساعة</option></select>
    </label>
    <label><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><input type="checkbox" id="once" checked> الصورة تُشاهد مرة واحدة</label>
   </div>
@@ -116,7 +116,7 @@ body.hidden #app{visibility:hidden}
  </div>
 </div>
 <div id="wm"><div id="wmt"></div></div>
-<div id="viewer"><canvas id="vc"></canvas><div class="hint"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>اترك الإصبع لإخفاء الصورة</div></div>
+<div id="viewer"><canvas id="vc"></canvas><div class="hint"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>اضغط على الشاشة للإغلاق. بعد الإغلاق تُحذف الصورة</div></div>
 <div id="shield"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.5" r="1.2"/></svg><div>المحتوى مخفي. ارجع إلى هذه الصفحة للمتابعة.</div></div>
 <script>
 (function(){
@@ -125,7 +125,7 @@ const $=id=>document.getElementById(id);
 const ABC='abcdefghjkmnpqrstuvwxyz23456789';
 const num=()=>String(1000+Math.floor(Math.random()*9000));
 const rnd=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,x=>ABC[x%ABC.length]).join('')};
-let roomId='',isHost=false,wmLabel='';
+let roomId='',isHost=false,wmLabel='',roomTTL=0;
 const incoming={}; // image reassembly
 const store={};    // id -> dataURL held in memory only (until viewed)
 
@@ -241,8 +241,10 @@ async function derive(theirPub){
   const pair=isHost?myPub+theirPub:theirPub+myPub;const d=await sha(pair);
   return String((d[0]<<8|d[1])%10000).padStart(4,'0');
 }
+const ttlName=t=>t<60?t+' ثانية':t<3600?(t/60)+' دقيقة':'ساعة';
+$('ttl').onchange=()=>{if(!isHost){$('ttl').value=String(roomTTL);return}roomTTL=+$('ttl').value;if(approved){send({t:'cfg',ttl:roomTTL});sys(roomTTL?'تم تفعيل حذف الرسائل بعد '+ttlName(roomTTL)+' عند الطرفين':'تم إيقاف الحذف التلقائي')}};
 function live(sas){
-  approved=true;lastRx=Date.now();status(true);$('title').textContent='متصل ومشفّر';$('share').style.display='none';$('req').style.display='none';
+  approved=true;lastRx=Date.now();status(true);if(isHost&&roomTTL)setTimeout(()=>send({t:'cfg',ttl:roomTTL}),300);$('title').textContent='متصل ومشفّر';$('share').style.display='none';$('req').style.display='none';
   sys('تم الاتصال. المحادثة مشفّرة ولا شيء محفوظ على أي خادم. رمز التحقق: '+sas+' (يجب أن يظهر نفسه عند الطرفين)');
 }
 async function rx(text,upEvt){
@@ -273,7 +275,7 @@ function showRoom(){
     $('share').style.display='block';
     $('link').textContent=location.origin+location.pathname+'#'+roomId;$('codebig').textContent=roomId;
     $('title').textContent='بانتظار الشخص الآخر...';
-  }else $('title').textContent='جاري الاتصال...';
+  }else{$('title').textContent='جاري الاتصال...';$('ttl').disabled=true}
 }
 $('create').onclick=async()=>{
   isHost=true;
@@ -324,7 +326,7 @@ async function send(o){
 }
 function sendText(){
   const t=$('txt').value.trim();if(!t)return;
-  const ttl=+$('ttl').value;
+  const ttl=roomTTL;
   const id=rnd(8);
   $('txt').value='';
   send({t:'txt',id,v:t,ttl}).then(ok=>{if(ok)addMsg('me',txtNode(t),ttl)});
@@ -351,17 +353,18 @@ $('file').onchange=async()=>{
   thumb.getContext('2d').drawImage(c,0,0,thumb.width,thumb.height);
   mine.appendChild(thumb);
   const sm=document.createElement('small');sm.id='st-'+id;sm.className='st';sm.innerHTML='<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span></span>';sm.lastChild.textContent=once?'مرة واحدة · لم تُفتح بعد':'صورة مرسلة';mine.appendChild(sm);
-  addMsg('me',mine,0);
+  addMsg('me',mine,roomTTL);
 };
 
 /* ---------- receiving ---------- */
 function onData(m){
   lastRx=Date.now();if(m.t==='p')return;
+  if(m.t==='cfg'&&!isHost){roomTTL=+m.ttl||0;$('ttl').value=String(roomTTL);sys(roomTTL?'صاحب الغرفة فعّل حذف الرسائل تلقائيا بعد '+ttlName(roomTTL)+' عند الطرفين':'صاحب الغرفة أوقف الحذف التلقائي');return}
   if(m.t==='full'){sys('الغرفة ممتلئة.');return}
   if(m.t==='ok'){approved=true;live();return}
   if(m.t==='no'){sys('تم رفض الدخول.');return}
   if(!isHost&&!approved)return;
-  if(m.t==='txt'){addMsg('th',txtNode(m.v),m.ttl);return}
+  if(m.t==='txt'){addMsg('th',txtNode(m.v),roomTTL);return}
   if(m.t==='imgstart'){incoming[m.id]={n:m.n,p:[],once:m.once};return}
   if(m.t==='imgpart'){
     const r=incoming[m.id];if(!r)return;r.p[m.i]=m.d;
@@ -374,8 +377,8 @@ function onData(m){
 }
 function renderPhoto(id,once){
   const w=document.createElement('div');w.className='ph';
-  w.innerHTML='<div class="ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg></div><div class="tx"><span>'+(once?'صورة لمرة واحدة':'صورة')+'</span><small>اضغط مطولاً لعرضها</small></div>';
-  const d=addMsg('th',w,0);
+  w.innerHTML='<div class="ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg></div><div class="tx"><span>'+(once?'صورة لمرة واحدة':'صورة')+'</span><small>اضغط لعرضها</small></div>';
+  const d=addMsg('th',w,roomTTL);
   let used=false;
   const open=e=>{
     e.preventDefault();if(used&&once)return;
@@ -389,12 +392,12 @@ function renderPhoto(id,once){
       x.rotate(-Math.PI/7);
       for(let yy=-img.width;yy<img.height*1.6;yy+=img.width/6)for(let xx=-img.height;xx<img.width*1.6;xx+=img.width/2.2)x.fillText(t,xx,yy);
       x.restore();
-      $('viewer').classList.add('on');
+      window.__openAt=Date.now();$('viewer').classList.add('on');
       if(once)used=true;
       window.__cur={id,once,d};
     };img.src=data;
   };
-  w.addEventListener('pointerdown',open);
+  w.addEventListener('click',open);
   window.__ends=window.__ends||[];
 }
 function closeViewer(){
@@ -411,8 +414,7 @@ function closeViewer(){
     window.__cur=null;
   }
 }
-['pointerup','pointercancel','pointerleave'].forEach(e=>{window.addEventListener(e,closeViewer)});
-window.addEventListener('touchend',closeViewer);
+$('viewer').addEventListener('click',()=>{if(Date.now()-(window.__openAt||0)>400)closeViewer()});
 window.addEventListener('beforeunload',()=>{try{if(peerId)pub({k:'bye',to:peerId})}catch(_){}});
 })();
 </script>
