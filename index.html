@@ -71,6 +71,11 @@ body.hidden #shield{display:flex}
 body.hidden #app{visibility:hidden}
 #viewer{position:fixed;inset:0;background:#000;z-index:80;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px}
 #viewer canvas{max-width:100vw;max-height:80vh;pointer-events:none}
+#vv{max-width:100vw;max-height:80vh;pointer-events:none;display:none;background:#000}
+#vwm{position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:.22;display:none}
+#vwm span{position:absolute;color:#fff;font-size:18px;white-space:nowrap;transform:rotate(-20deg)}
+#bar button.rec{background:#e5484d;color:#fff;animation:pop .6s infinite alternate}
+#rt{display:none;align-self:center;font-size:13px;color:#ff8a8a;min-width:34px}
 #viewer.on{display:flex}
 #viewer .hint{color:#9aa;font-size:13px;display:flex;gap:6px;align-items:center}
 @media print{html,body{display:none!important}}
@@ -105,18 +110,19 @@ body.hidden #app{visibility:hidden}
    <label><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
     <select id="ttl"><option value="0">الرسائل لا تُحذف</option><option value="10">حذف الرسائل بعد 10 ثواني</option><option value="30">حذف الرسائل بعد 30 ثانية</option><option value="60">حذف الرسائل بعد دقيقة</option><option value="300">حذف الرسائل بعد 5 دقائق</option><option value="3600">حذف الرسائل بعد ساعة</option></select>
    </label>
-   <label><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><input type="checkbox" id="once" checked> الصورة تُشاهد مرة واحدة</label>
+   <label><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><input type="checkbox" id="once" checked> صورة/فيديو/صوت لمرة واحدة</label>
   </div>
   <div id="bar">
    <button id="pic" title="صورة"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg></button>
-   <input type="file" id="file" accept="image/*" style="display:none">
+   <input type="file" id="file" accept="image/*,video/*" style="display:none">
+   <button id="vidb" title="فيديو"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="12.5" height="12" rx="3"/><path d="M15.5 10.5l5-3v9l-5-3"/></svg></button><button id="mic" title="رسالة صوتية"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button><span id="rt"></span>
    <textarea id="txt" placeholder="اكتب رسالة" rows="1"></textarea>
    <button class="pri" id="send" title="إرسال"><svg style="transform:scaleX(-1)" viewBox="0 0 24 24"><path d="M21 3L10.5 13.5"/><path d="M21 3l-6.5 18-4-7.5L3 9.5z"/></svg></button>
   </div>
  </div>
 </div>
 <div id="wm"><div id="wmt"></div></div>
-<div id="viewer"><canvas id="vc"></canvas><div class="hint"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>اضغط على الشاشة للإغلاق. بعد الإغلاق تُحذف الصورة</div></div>
+<div id="viewer"><canvas id="vc"></canvas><video id="vv" playsinline disablePictureInPicture controlsList="nodownload noremoteplayback" disableRemotePlayback></video><div id="vwm"></div><div class="hint"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>اضغط على الشاشة للإغلاق. بعد الإغلاق يُحذف (إذا كان لمرة واحدة)</div></div>
 <div id="shield"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.5" r="1.2"/></svg><div>المحتوى مخفي. ارجع إلى هذه الصفحة للمتابعة.</div></div>
 <script>
 (function(){
@@ -138,7 +144,7 @@ function setWM(){
 setInterval(()=>{if(wmLabel)setWM()},30000);
 
 /* ---------- protections ---------- */
-const hide=()=>{document.body.classList.add('hidden');closeViewer()};
+const hide=()=>{document.body.classList.add('hidden');closeViewer();try{stopVoice()}catch(_){}};
 const show=()=>document.body.classList.remove('hidden');
 window.addEventListener('blur',hide);
 window.addEventListener('focus',show);
@@ -334,27 +340,67 @@ function sendText(){
 $('send').onclick=sendText;
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText()}});
 $('pic').onclick=()=>$('file').click();
+const ICONS={image:'<rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/>',video:'<rect x="3" y="6" width="12.5" height="12" rx="3"/><path d="M15.5 10.5l5-3v9l-5-3"/>',voice:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>'};
+const KN={image:'صورة',video:'فيديو',voice:'رسالة صوتية'};
+const EYE='<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const MAXV=8*1024*1024;
+async function sendMedia(data,kind,once,mime,thumb){
+  const id=rnd(8),CH=24000,n=Math.ceil(data.length/CH);
+  const big=n>40;let note=null;
+  if(big){note=document.createElement('div');note.className='m sys';note.textContent='جارٍ إرسال '+KN[kind]+'...';$('msgs').appendChild(note);$('msgs').scrollTop=1e9}
+  if(!await send({t:'imgstart',id,n,once,kind,mime})){if(note)note.remove();return}
+  for(let i=0;i<n;i++){
+    await send({t:'imgpart',id,i,d:data.slice(i*CH,(i+1)*CH)});await new Promise(r=>setTimeout(r,25));
+  }
+  if(note)note.remove();
+  const mine=document.createElement('div');
+  if(thumb)mine.appendChild(thumb);
+  else{const l=document.createElement('div');l.className='gone';l.innerHTML='<svg viewBox="0 0 24 24" style="width:22px;height:22px;color:#6d7cff">'+ICONS[kind]+'</svg><span>'+KN[kind]+'</span>';mine.appendChild(l)}
+  const sm=document.createElement('small');sm.id='st-'+id;sm.className='st';sm.innerHTML=EYE+'<span></span>';sm.lastChild.textContent=once?'مرة واحدة · لم تُفتح بعد':KN[kind]+' مرسل';mine.appendChild(sm);
+  addMsg('me',mine,roomTTL);
+}
+const readURL=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});
+$('pic').onclick=()=>{$('file').accept='image/*';$('file').click()};
+$('vidb').onclick=()=>{$('file').accept='video/*';$('file').click()};
 $('file').onchange=async()=>{
   const f=$('file').files[0];$('file').value='';if(!f)return;
+  const once=$('once').checked;
+  if(f.type.startsWith('video/')){
+    if(f.size>MAXV){sys('الفيديو كبير. الحد الأقصى 8 ميغابايت (حوالي 15 إلى 30 ثانية).');return}
+    return sendMedia(await readURL(f),'video',once,f.type||'video/mp4');
+  }
   const img=new Image();const u=URL.createObjectURL(f);
   await new Promise(r=>{img.onload=r;img.src=u});
   const max=1280,s=Math.min(1,max/Math.max(img.width,img.height));
   const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);
-  const data=c.toDataURL('image/jpeg',0.8);
-  const id=rnd(8),once=$('once').checked;
-  const CH=24000,n=Math.ceil(data.length/CH);
-  if(!await send({t:'imgstart',id,n,once}))return;
-  for(let i=0;i<n;i++){
-    await send({t:'imgpart',id,i,d:data.slice(i*CH,(i+1)*CH)});await new Promise(r=>setTimeout(r,25));
-  }
-  const mine=document.createElement('div');
   const thumb=document.createElement('canvas');thumb.width=140;thumb.height=Math.round(140*c.height/c.width);
   thumb.getContext('2d').drawImage(c,0,0,thumb.width,thumb.height);
-  mine.appendChild(thumb);
-  const sm=document.createElement('small');sm.id='st-'+id;sm.className='st';sm.innerHTML='<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span></span>';sm.lastChild.textContent=once?'مرة واحدة · لم تُفتح بعد':'صورة مرسلة';mine.appendChild(sm);
-  addMsg('me',mine,roomTTL);
+  sendMedia(c.toDataURL('image/jpeg',0.8),'image',once,'image/jpeg',thumb);
 };
+/* voice recording */
+let rec=null,recTimer=null;
+$('mic').onclick=async()=>{
+  if(rec){rec.stop();return}
+  if(!aes||!peerId||!approved){sys(isHost?'لم ينضم أحد بعد.':'انتظر موافقة صاحب الغرفة.');return}
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){sys('لا يوجد إذن للميكروفون.');return}
+  const mt=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||'';
+  let mr;try{mr=new MediaRecorder(st,mt?{mimeType:mt}:{})}catch(e){st.getTracks().forEach(t=>t.stop());sys('التسجيل غير مدعوم في هذا المتصفح.');return}
+  const parts=[];let sec=0,cancel=false;
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+  mr.onstop=async()=>{
+    clearInterval(recTimer);st.getTracks().forEach(t=>t.stop());rec=null;
+    $('mic').classList.remove('rec');$('rt').style.display='none';
+    if(cancel||sec<1)return;
+    const blob=new Blob(parts,{type:mr.mimeType||mt||'audio/webm'});
+    if(blob.size>MAXV){sys('التسجيل كبير.');return}
+    sendMedia(await readURL(blob),'voice',$('once').checked,blob.type);
+  };
+  rec={stop:()=>mr.state!=='inactive'&&mr.stop(),cancel:()=>{cancel=true;rec.stop()}};
+  mr.start();$('mic').classList.add('rec');$('rt').style.display='block';$('rt').textContent='0:00';
+  recTimer=setInterval(()=>{sec++;$('rt').textContent='0:'+String(sec).padStart(2,'0');if(sec>=60)rec.stop()},1000);
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&rec&&rec.cancel)rec.cancel()});
 
 /* ---------- receiving ---------- */
 function onData(m){
@@ -365,28 +411,68 @@ function onData(m){
   if(m.t==='no'){sys('تم رفض الدخول.');return}
   if(!isHost&&!approved)return;
   if(m.t==='txt'){addMsg('th',txtNode(m.v),roomTTL);return}
-  if(m.t==='imgstart'){incoming[m.id]={n:m.n,p:[],once:m.once};return}
+  if(m.t==='imgstart'){incoming[m.id]={n:m.n,p:[],once:m.once,kind:m.kind||'image',mime:m.mime};return}
   if(m.t==='imgpart'){
     const r=incoming[m.id];if(!r)return;r.p[m.i]=m.d;
     if(r.p.filter(Boolean).length===r.n){
-      store[m.id]=r.p.join('');delete incoming[m.id];renderPhoto(m.id,r.once);
+      store[m.id]=r.p.join('');delete incoming[m.id];renderPhoto(m.id,r.once,r.kind);
     }
     return;
   }
   if(m.t==='opened'){const e=$('st-'+m.id);if(e)e.lastChild.textContent='تم فتحها وحُذفت';return}
 }
-function renderPhoto(id,once){
+let voiceCur=null;
+function stopVoice(){
+  const v=voiceCur;if(!v)return;voiceCur=null;
+  try{v.a.pause()}catch(_){}try{URL.revokeObjectURL(v.u)}catch(_){}
+  if(v.once)v.done();else v.reset();
+}
+async function toBlobURL(data){const b=await (await fetch(data)).blob();return URL.createObjectURL(b)}
+function renderPhoto(id,once,kind){
+  kind=kind||'image';
   const w=document.createElement('div');w.className='ph';
-  w.innerHTML='<div class="ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg></div><div class="tx"><span>'+(once?'صورة لمرة واحدة':'صورة')+'</span><small>اضغط لعرضها</small></div>';
+  const hint=kind==='voice'?'اضغط للاستماع':'اضغط لعرضه';
+  const label=(once?KN[kind]+' لمرة واحدة':KN[kind]);
+  w.innerHTML='<div class="ic"><svg viewBox="0 0 24 24">'+ICONS[kind]+'</svg></div><div class="tx"><span></span><small></small></div>';
+  w.querySelector('span').textContent=label;w.querySelector('small').textContent=hint;
   const d=addMsg('th',w,roomTTL);
   let used=false;
-  const open=e=>{
+  const gone=()=>{
+    w.className='gone';w.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.2 1 2 2 2 0-3-1-5 1-8z"/></svg><span></span>';
+    w.lastChild.textContent='تم حذف '+KN[kind]+' بعد المشاهدة';w.style.cursor='default';delete store[id];
+    send({t:'opened',id});
+  };
+  const open=async e=>{
     e.preventDefault();if(used&&once)return;
     const data=store[id];if(!data)return;
+    if(kind==='voice'){
+      if(voiceCur)return;
+      const u=await toBlobURL(data);const a=new Audio(u);
+      if(once)used=true;
+      voiceCur={a,u,once,done:()=>{gone()},reset:()=>{w.querySelector('small').textContent=hint}};
+      w.querySelector('small').textContent='جارٍ التشغيل... اضغط للإيقاف';
+      a.onended=()=>stopVoice();
+      w.onclick=null;
+      a.play().catch(()=>{voiceCur=null;used=false;w.querySelector('small').textContent=hint});
+      return;
+    }
+    if(kind==='video'){
+      const u=await toBlobURL(data);const v=$('vv');
+      v.src=u;v.muted=false;
+      const wm=$('vwm');wm.innerHTML='';const t=wmLabel+' '+new Date().toLocaleTimeString('en-GB');
+      for(let y=0;y<14;y++)for(let x=0;x<3;x++){const sp=document.createElement('span');sp.textContent=t;sp.style.top=(y*8-4)+'%';sp.style.left=(x*38-10)+'%';wm.appendChild(sp)}
+      wm.style.display='block';v.style.display='block';$('vc').style.display='none';
+      v.onended=()=>closeViewer(true);
+      window.__openAt=Date.now();$('viewer').classList.add('on');
+      v.play().catch(()=>{});
+      if(once)used=true;
+      window.__cur={id,once,d,kind,gone,u};
+      return;
+    }
     const img=new Image();img.onload=()=>{
       const c=$('vc'),x=c.getContext('2d');
+      $('vv').style.display='none';$('vwm').style.display='none';c.style.display='block';
       c.width=img.width;c.height=img.height;x.drawImage(img,0,0);
-      // watermark baked into the pixels
       x.save();x.globalAlpha=.22;x.fillStyle='#fff';x.font=Math.max(18,img.width/28)+'px sans-serif';
       const t=wmLabel+' '+new Date().toLocaleTimeString('en-GB');
       x.rotate(-Math.PI/7);
@@ -394,23 +480,19 @@ function renderPhoto(id,once){
       x.restore();
       window.__openAt=Date.now();$('viewer').classList.add('on');
       if(once)used=true;
-      window.__cur={id,once,d};
+      window.__cur={id,once,d,kind,gone};
     };img.src=data;
   };
-  w.addEventListener('click',open);
-  window.__ends=window.__ends||[];
+  w.addEventListener('click',e=>{if(kind==='voice'&&voiceCur){stopVoice();return}open(e)});
 }
 function closeViewer(){
   const cur=window.__cur;if(!$('viewer').classList.contains('on'))return;
   $('viewer').classList.remove('on');
   const c=$('vc');c.getContext('2d').clearRect(0,0,c.width,c.height);c.width=c.height=1;
+  const v=$('vv');try{v.pause();v.removeAttribute('src');v.load()}catch(_){}
+  if(cur&&cur.u)try{URL.revokeObjectURL(cur.u)}catch(_){}
   if(cur){
-    if(cur.once){
-      delete store[cur.id];
-      cur.d.firstChild.className='gone';cur.d.firstChild.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.2 1 2 2 2 0-3-1-5 1-8z"/></svg><span>تم حذف الصورة بعد المشاهدة</span>';
-      cur.d.firstChild.style.cursor='default';
-      send({t:'opened',id:cur.id});
-    }
+    if(cur.once)cur.gone();
     window.__cur=null;
   }
 }
