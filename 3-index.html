@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>غرفة خاصة</title>
+<style>
+*{box-sizing:border-box;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0f14;color:#e8edf2;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+body{display:flex;flex-direction:column;overflow:hidden}
+input,textarea{-webkit-user-select:text;user-select:text}
+#app{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
+header{padding:10px 14px;background:#121923;display:flex;align-items:center;gap:10px;border-bottom:1px solid #1f2a38}
+header b{flex:1}
+#dot{width:10px;height:10px;border-radius:50%;background:#e5534b}
+#dot.on{background:#3fb950}
+button{font:inherit;color:inherit;background:#1d2937;border:0;border-radius:10px;padding:9px 14px;cursor:pointer}
+button.pri{background:#2f81f7;color:#fff}
+button.danger{background:#5b1f1f}
+#intro{padding:24px;display:flex;flex-direction:column;gap:14px;align-items:stretch;max-width:520px;margin:0 auto;width:100%}
+#intro p{color:#9fb0c3;line-height:1.7;margin:0}
+.box{background:#121923;border:1px solid #1f2a38;border-radius:12px;padding:12px;word-break:break-all;direction:ltr;text-align:left;-webkit-user-select:text;user-select:text;font-size:14px}
+#msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:80%;padding:8px 12px;border-radius:14px;line-height:1.5;word-break:break-word;position:relative;white-space:pre-wrap}
+.me{align-self:flex-start;background:#1b4a8f}
+.th{align-self:flex-end;background:#1d2937}
+.sys{align-self:center;color:#7d8da1;font-size:12px}
+.m canvas{max-width:100%;border-radius:8px;display:block;pointer-events:none}
+.ph{display:flex;align-items:center;gap:8px;min-width:150px;min-height:60px;cursor:pointer;touch-action:none}
+.m small{display:block;opacity:.55;font-size:11px;margin-top:3px}
+#bar{display:flex;gap:6px;padding:8px;background:#121923;border-top:1px solid #1f2a38;align-items:flex-end}
+#bar textarea{flex:1;background:#0b0f14;color:#e8edf2;border:1px solid #1f2a38;border-radius:12px;padding:10px;font:inherit;resize:none;max-height:100px;height:42px;outline:0}
+#opts{display:flex;gap:6px;padding:6px 8px;background:#0f151d;font-size:13px;align-items:center;flex-wrap:wrap}
+#opts select,#opts label{background:#1d2937;color:inherit;border:0;border-radius:8px;padding:5px 8px;font:inherit}
+#wm{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden;opacity:.11}
+#wm div{position:absolute;inset:-50%;transform:rotate(-28deg);display:flex;flex-wrap:wrap;align-content:flex-start;gap:36px 46px;font-size:15px;color:#fff;direction:ltr}
+#shield{position:fixed;inset:0;background:#0b0f14;z-index:100;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;padding:20px}
+body.hidden #shield{display:flex}
+body.hidden #app{visibility:hidden}
+#viewer{position:fixed;inset:0;background:#000;z-index:80;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px}
+#viewer canvas{max-width:100vw;max-height:80vh;pointer-events:none}
+#viewer.on{display:flex}
+@media print{html,body{display:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+ <header><span id="dot"></span><b id="title">غرفة خاصة</b><button id="leave" class="danger" style="display:none">إنهاء</button></header>
+ <div id="intro">
+  <h2 style="margin:0">غرفة محادثة خاصة لشخصين</h2>
+  <p>صور ونصوص مباشرة بين جهازين. لا حساب ولا تسجيل ولا حفظ على أي خادم. تختفي الرسائل عند إغلاق الصفحة.</p>
+  <button class="pri" id="create">إنشاء غرفة جديدة</button>
+  <p style="text-align:center">أو ادخل غرفة بالكود</p>
+  <input id="code" class="box" placeholder="الصق الكود هنا" style="color:inherit">
+  <button id="join">دخول</button>
+ </div>
+ <div id="room" style="display:none;flex:1;flex-direction:column;min-height:0">
+  <div id="share" style="padding:10px 14px;background:#10202f;font-size:13px;display:none">
+   أرسل هذا الرابط للشخص الآخر فقط (يعمل لشخص واحد):
+   <div class="box" id="link" style="margin:6px 0"></div>
+   <button id="copy">نسخ الرابط</button>
+  </div>
+  <div id="msgs"></div>
+  <div id="opts">
+   <label>اختفاء النص
+    <select id="ttl"><option value="0">لا</option><option value="30">30 ثانية</option><option value="300">5 دقائق</option><option value="3600">ساعة</option></select>
+   </label>
+   <label><input type="checkbox" id="once" checked style="width:auto"> صورة تُشاهد مرة واحدة</label>
+  </div>
+  <div id="bar">
+   <button id="pic" title="صورة">📷</button>
+   <input type="file" id="file" accept="image/*" style="display:none">
+   <textarea id="txt" placeholder="اكتب رسالة" rows="1"></textarea>
+   <button class="pri" id="send">إرسال</button>
+  </div>
+ </div>
+</div>
+<div id="wm"><div id="wmt"></div></div>
+<div id="viewer"><canvas id="vc"></canvas><div style="color:#aaa;font-size:13px">اترك الإصبع لإخفاء الصورة</div></div>
+<div id="shield"><div style="font-size:40px">🔒</div><div>المحتوى مخفي. ارجع إلى هذه الصفحة للمتابعة.</div></div>
+<script src="peerjs.min.js"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const ABC='abcdefghjkmnpqrstuvwxyz23456789';
+const rnd=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,x=>ABC[x%ABC.length]).join('')};
+let peer=null,conn=null,roomId='',isHost=false,locked=false,wmLabel='';
+const incoming={}; // image reassembly
+const store={};    // id -> dataURL held in memory only (until viewed)
+
+/* ---------- watermark ---------- */
+function setWM(){
+  const t=(wmLabel||'private')+' \u00b7 '+new Date().toLocaleString('en-GB');
+  let h='';for(let i=0;i<260;i++)h+='<span>'+t+'</span>';
+  $('wmt').innerHTML=h;
+}
+setInterval(()=>{if(wmLabel)setWM()},30000);
+
+/* ---------- protections ---------- */
+const hide=()=>{document.body.classList.add('hidden');closeViewer()};
+const show=()=>document.body.classList.remove('hidden');
+window.addEventListener('blur',hide);
+window.addEventListener('focus',show);
+document.addEventListener('visibilitychange',()=>document.hidden?hide():show());
+window.addEventListener('pagehide',hide);
+['contextmenu','dragstart','copy','cut','selectstart'].forEach(e=>document.addEventListener(e,ev=>{
+  if(ev.target.closest&&ev.target.closest('input,textarea')&&e!=='contextmenu'&&e!=='dragstart')return;
+  ev.preventDefault();
+}));
+document.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(k==='printscreen'||e.key==='Meta'||(e.ctrlKey||e.metaKey)&&['s','p','c','u','a'].includes(k)||(e.metaKey&&e.shiftKey)||k==='f12'){
+    if(k==='printscreen'){try{navigator.clipboard.writeText('blocked')}catch(_){}}
+    hide();setTimeout(()=>{if(document.hasFocus())show()},1500);
+    if(k!=='meta')e.preventDefault();
+  }
+});
+document.addEventListener('keyup',e=>{if(e.key==='PrintScreen'){try{navigator.clipboard.writeText('blocked')}catch(_){}}});
+
+/* ---------- UI helpers ---------- */
+function addMsg(cls,node,ttl){
+  const d=document.createElement('div');d.className='m '+cls;d.appendChild(node);
+  $('msgs').appendChild(d);$('msgs').scrollTop=1e9;
+  if(ttl>0)setTimeout(()=>d.remove(),ttl*1000);
+  return d;
+}
+const sys=t=>{const d=document.createElement('div');d.className='m sys';d.textContent=t;$('msgs').appendChild(d);$('msgs').scrollTop=1e9};
+const txtNode=t=>{const s=document.createElement('span');s.textContent=t;return s};
+function status(on){$('dot').className=on?'on':'';}
+
+/* ---------- connection ---------- */
+function startPeer(id,cb){
+  peer=new Peer(id,{debug:0});
+  peer.on('open',cb);
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'&&isHost){roomId=rnd(14);startPeer('wvc-'+roomId,()=>showRoom())}
+    else if(e.type==='peer-unavailable')sys('الغرفة غير موجودة أو صاحبها غير متصل.');
+    else sys('خطأ في الاتصال: '+e.type);
+  });
+  peer.on('disconnected',()=>{try{peer.reconnect()}catch(_){}});
+}
+function showRoom(){
+  $('intro').style.display='none';$('room').style.display='flex';$('leave').style.display='';
+  wmLabel='room '+roomId.slice(0,4);setWM();
+  if(isHost){
+    $('share').style.display='block';
+    $('link').textContent=location.origin+location.pathname+'#'+roomId;
+    $('title').textContent='بانتظار الشخص الآخر...';
+  }
+}
+function bind(c){
+  conn=c;
+  c.on('open',()=>{status(true);$('title').textContent='متصل (مشفّر مباشر)';$('share').style.display='none';sys('تم الاتصال. لا شيء محفوظ على أي خادم.')});
+  c.on('data',onData);
+  c.on('close',()=>{status(false);$('title').textContent='انقطع الاتصال';sys('الطرف الآخر غادر.')});
+}
+$('create').onclick=()=>{
+  isHost=true;roomId=rnd(14);
+  startPeer('wvc-'+roomId,()=>{
+    showRoom();
+    peer.off&&0;
+    peer.on('connection',c=>{
+      if(conn&&conn.open){c.on('open',()=>{c.send({t:'full'});setTimeout(()=>c.close(),300)});return}
+      bind(c);
+    });
+  });
+};
+function joinRoom(id){
+  id=id.trim().split('#').pop();if(!id)return;
+  isHost=false;roomId=id;
+  startPeer(null,()=>{
+    showRoom();
+    const c=peer.connect('wvc-'+id,{reliable:true,serialization:'json'});
+    bind(c);
+  });
+}
+$('join').onclick=()=>joinRoom($('code').value);
+$('copy').onclick=()=>{
+  const t=$('link').textContent;
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>$('copy').textContent='تم النسخ',()=>{
+    const r=document.createRange();r.selectNodeContents($('link'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('copy').textContent='حدد الرابط وانسخه يدويا';
+  });
+};
+$('leave').onclick=()=>{try{conn&&conn.close();peer&&peer.destroy()}catch(_){}location.hash='';location.reload()};
+if(location.hash.length>3){joinRoom(location.hash.slice(1));history.replaceState(null,'',location.pathname)}
+
+/* ---------- sending ---------- */
+function send(o){if(conn&&conn.open)conn.send(o);else sys('غير متصل بعد.')}
+function sendText(){
+  const t=$('txt').value.trim();if(!t)return;
+  const ttl=+$('ttl').value;
+  const id=rnd(8);
+  send({t:'txt',id,v:t,ttl});
+  const n=txtNode(t);addMsg('me',n,ttl);
+  $('txt').value='';
+}
+$('send').onclick=sendText;
+$('txt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText()}});
+$('pic').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const f=$('file').files[0];$('file').value='';if(!f)return;
+  const img=new Image();const u=URL.createObjectURL(f);
+  await new Promise(r=>{img.onload=r;img.src=u});
+  const max=1280,s=Math.min(1,max/Math.max(img.width,img.height));
+  const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);
+  const data=c.toDataURL('image/jpeg',0.8);
+  const id=rnd(8),once=$('once').checked;
+  const CH=30000,n=Math.ceil(data.length/CH);
+  send({t:'imgstart',id,n,once});
+  for(let i=0;i<n;i++){
+    while(conn.dataChannel&&conn.dataChannel.bufferedAmount>1e6)await new Promise(r=>setTimeout(r,50));
+    send({t:'imgpart',id,i,d:data.slice(i*CH,(i+1)*CH)});
+  }
+  const mine=document.createElement('div');
+  const thumb=document.createElement('canvas');thumb.width=140;thumb.height=Math.round(140*c.height/c.width);
+  thumb.getContext('2d').drawImage(c,0,0,thumb.width,thumb.height);
+  mine.appendChild(thumb);
+  const sm=document.createElement('small');sm.id='st-'+id;sm.textContent=once?'مرة واحدة · لم تُفتح بعد':'صورة';mine.appendChild(sm);
+  addMsg('me',mine,0);
+};
+
+/* ---------- receiving ---------- */
+function onData(m){
+  if(m.t==='full'){sys('الغرفة ممتلئة.');return}
+  if(m.t==='txt'){addMsg('th',txtNode(m.v),m.ttl);return}
+  if(m.t==='imgstart'){incoming[m.id]={n:m.n,p:[],once:m.once};return}
+  if(m.t==='imgpart'){
+    const r=incoming[m.id];if(!r)return;r.p[m.i]=m.d;
+    if(r.p.filter(Boolean).length===r.n){
+      store[m.id]=r.p.join('');delete incoming[m.id];renderPhoto(m.id,r.once);
+    }
+    return;
+  }
+  if(m.t==='opened'){const e=$('st-'+m.id);if(e)e.textContent='تم فتحها وحُذفت';return}
+}
+function renderPhoto(id,once){
+  const w=document.createElement('div');w.className='ph';
+  w.innerHTML='<span style="font-size:28px">🖼️</span><span>'+(once?'صورة تُشاهد مرة واحدة. اضغط مطولاً لعرضها':'صورة. اضغط مطولاً لعرضها')+'</span>';
+  const d=addMsg('th',w,0);
+  let used=false;
+  const open=e=>{
+    e.preventDefault();if(used&&once)return;
+    const data=store[id];if(!data)return;
+    const img=new Image();img.onload=()=>{
+      const c=$('vc'),x=c.getContext('2d');
+      c.width=img.width;c.height=img.height;x.drawImage(img,0,0);
+      // watermark baked into the pixels
+      x.save();x.globalAlpha=.22;x.fillStyle='#fff';x.font=Math.max(18,img.width/28)+'px sans-serif';
+      const t=wmLabel+' '+new Date().toLocaleTimeString('en-GB');
+      x.rotate(-Math.PI/7);
+      for(let yy=-img.width;yy<img.height*1.6;yy+=img.width/6)for(let xx=-img.height;xx<img.width*1.6;xx+=img.width/2.2)x.fillText(t,xx,yy);
+      x.restore();
+      $('viewer').classList.add('on');
+      if(once)used=true;
+      window.__cur={id,once,d};
+    };img.src=data;
+  };
+  w.addEventListener('pointerdown',open);
+  window.__ends=window.__ends||[];
+}
+function closeViewer(){
+  const cur=window.__cur;if(!$('viewer').classList.contains('on'))return;
+  $('viewer').classList.remove('on');
+  const c=$('vc');c.getContext('2d').clearRect(0,0,c.width,c.height);c.width=c.height=1;
+  if(cur){
+    if(cur.once){
+      delete store[cur.id];
+      cur.d.firstChild.innerHTML='<span>🔥 تم حذف الصورة بعد المشاهدة</span>';
+      cur.d.firstChild.style.cursor='default';
+      send({t:'opened',id:cur.id});
+    }
+    window.__cur=null;
+  }
+}
+['pointerup','pointercancel','pointerleave'].forEach(e=>{window.addEventListener(e,closeViewer)});
+window.addEventListener('touchend',closeViewer);
+window.addEventListener('beforeunload',()=>{try{peer&&peer.destroy()}catch(_){}});
+})();
+</script>
+</body>
+</html>
