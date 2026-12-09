@@ -8,15 +8,17 @@
 <title>تحذير — تم إغلاق التطبيق نهائياً</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{min-height:100%}
+  html{height:100%}
   body{
+    min-height:100vh;
+    min-height:100dvh;
     background:#8b0000;
     background:radial-gradient(circle at 50% -10%,#d10a0a 0%,#a30000 40%,#5c0000 100%);
     background-attachment:fixed;
     color:#fff;
     font-family:Tahoma,"Segoe UI",Arial,sans-serif;
-    display:flex;align-items:center;justify-content:center;
-    padding:20px;text-align:center;
+    display:grid;place-items:center;
+    padding:clamp(16px,4vw,30px);text-align:center;
     -webkit-text-size-adjust:100%;
   }
   .card{
@@ -64,11 +66,13 @@
     direction:ltr;unicode-bidi:isolate;
   }
   .stamp{
-    position:absolute;top:clamp(6px,2vw,18px);left:clamp(6px,2vw,18px);
-    transform:rotate(-14deg);
-    border:3px solid rgba(255,255,255,.75);border-radius:8px;
-    padding:4px 12px;font-size:clamp(11px,2.8vw,16px);font-weight:900;
-    letter-spacing:.18em;color:rgba(255,255,255,.85);
+    position:absolute;top:calc(-1 * clamp(12px,2.4vw,18px));left:clamp(14px,3vw,26px);
+    transform:rotate(-9deg);
+    background:#7a0000;
+    border:3px solid rgba(255,255,255,.8);border-radius:8px;
+    padding:3px 12px;font-size:clamp(11px,2.8vw,16px);font-weight:900;
+    letter-spacing:.18em;color:rgba(255,255,255,.9);
+    box-shadow:0 6px 18px rgba(0,0,0,.4);
   }
 </style>
 </head>
