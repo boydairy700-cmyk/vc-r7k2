@@ -98,7 +98,8 @@
 </style>
 </head>
 <body>
-  <audio id="siren" src="siren_loop.mp3" loop preload="auto"></audio>
+  <audio id="airraid" src="siren_airraid.mp3" loop preload="auto"></audio>
+  <audio id="klaxon" src="klaxon.mp3" preload="auto"></audio>
   <audio id="gov" src="gov_announcement.mp3" preload="auto"></audio>
 
   <main class="card" role="main">
@@ -107,7 +108,7 @@
     <span class="sign" aria-hidden="true">&#9940;</span>
     <h1>تم إغلاق التطبيق نهائياً <span class="bang">!</span></h1>
     <span class="dash" aria-hidden="true"></span>
-    <p class="msg">بقرار من الجهات المختصة — تم إغلاق الموقع والتطبيق نهائياً.</p>
+    <p class="msg">بقرار من إدارة التطبيق — تم إغلاق الموقع والتطبيق نهائياً.</p>
     <p class="msg2">أي مستخدم استخدم هذا التطبيق لم يعد موجوداً.</p>
     <p class="ask">هل تحاول الدخول مرة أخرى <span class="qm">؟</span> لن يعمل.</p>
     <div class="en">This app and its site are permanently closed. Any user who used this app no longer exists.</div>
@@ -120,30 +121,38 @@
 
 <script>
 (function(){
-  var siren=document.getElementById('siren'),
+  var airraid=document.getElementById('airraid'),
+      klaxon=document.getElementById('klaxon'),
       gov=document.getElementById('gov'),
       tap=document.getElementById('tap'),
       started=false,
+      voiceTimer=null,
       events=['pointerdown','touchstart','click','keydown'];
 
-  function detach(){for(var i=0;i<events.length;i++){window.removeEventListener(events[i],begin,true)}}
-
+  function play(el,vol){
+    try{el.volume=vol;var p=el.play();if(p&&p.catch)p.catch(function(){})}catch(e){}
+  }
+  function startVoice(){
+    if(voiceTimer){clearTimeout(voiceTimer);voiceTimer=null}
+    play(gov,1);
+  }
   function begin(){
     if(started)return;
     started=true;
-    detach();
+    for(var i=0;i<events.length;i++){window.removeEventListener(events[i],begin,true)}
     tap.classList.add('off');
-    try{siren.volume=0.28;siren.play().catch(function(){})}catch(e){}
-    try{gov.volume=1;gov.play().catch(function(){})}catch(e){}
+    play(klaxon,0.9);
+    play(airraid,0.22);
+    voiceTimer=setTimeout(startVoice,3400);
   }
 
   for(var i=0;i<events.length;i++){window.addEventListener(events[i],begin,true)}
 
-  // Some WebViews and browsers allow audio without a tap; try, and if it plays, reset and start properly.
+  // Some WebViews and browsers allow audio without a tap; if so, start right away.
   try{
-    var p=gov.play();
+    var p=klaxon.play();
     if(p&&p.then){
-      p.then(function(){try{gov.pause();gov.currentTime=0}catch(e){}begin()})
+      p.then(function(){try{klaxon.pause();klaxon.currentTime=0}catch(e){}begin()})
        .catch(function(){});
     }
   }catch(e){}
